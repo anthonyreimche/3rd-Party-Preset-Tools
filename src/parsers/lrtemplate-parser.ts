@@ -5,7 +5,11 @@ export async function parseLrTemplatePreset(file: File): Promise<LightroomPreset
   try {
     const text = await file.text();
 
-    const name = extractLuaString(text, "title") || extractLuaString(text, "id") || file.name.replace(/\..+$/, "");
+    // The id is a UUID, never a name a user would recognize.
+    const name =
+      displayText(extractLuaString(text, "title")) ||
+      extractLuaString(text, "internalName") ||
+      file.name.replace(/\.[^.]+$/, "");
 
     const settings = extractLuaTable(text);
 
@@ -19,10 +23,29 @@ export async function parseLrTemplatePreset(file: File): Promise<LightroomPreset
   }
 }
 
+// A localised string is written `LOC "$$$/path=Default text"` (or ZSTR, or as
+// a call); its default text follows the first "=".
+function displayText(value: string | null): string | null {
+  if (value === null || !value.startsWith("$$$/")) return value;
+  const eq = value.indexOf("=");
+  return eq < 0 ? null : value.slice(eq + 1).trim() || null;
+}
+
 function extractLuaString(text: string, key: string): string | null {
-  const pattern = new RegExp(`\\b${key}\\s*=\\s*["\']([^"\']*)["\']`, "i");
-  const match = text.match(pattern);
-  return match?.[1] || null;
+  const match = new RegExp(`\\b${key}\\s*=\\s*(?:(?:LOC|ZSTR)\\s*\\(?\\s*)?(?=["'])`, "i").exec(text);
+  if (!match) return null;
+  const start = match.index + match[0].length;
+  const end = skipString(text, start);
+  if (end - start < 2 || text[end - 1] !== text[start]) return null;
+  return unescapeLua(text.slice(start + 1, end - 1)) || null;
+}
+
+const LUA_ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t" };
+
+function unescapeLua(body: string): string {
+  return body.replace(/\\(\d{1,3}|[\s\S])/g, (_, c: string) =>
+    /^\d/.test(c) ? String.fromCharCode(Number(c)) : (LUA_ESCAPES[c] ?? c),
+  );
 }
 
 type LuaValue = string | { table: string };
@@ -104,7 +127,7 @@ function tableEntries(body: string): [string, LuaValue][] {
 }
 
 function luaScalar(raw: string): string | number | boolean | undefined {
-  if (/^(["'])[\s\S]*\1$/.test(raw)) return raw.slice(1, -1);
+  if (/^(["'])[\s\S]*\1$/.test(raw)) return unescapeLua(raw.slice(1, -1));
   if (raw === "true" || raw === "false") return raw === "true";
   if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw)) return parseFloat(raw);
   return undefined;

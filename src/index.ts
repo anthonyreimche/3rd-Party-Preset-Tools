@@ -1,29 +1,10 @@
 import { parseXmpPreset } from "./parsers/xmp-parser";
 import { parseLrTemplatePreset } from "./parsers/lrtemplate-parser";
 import { mapLightroomToDevelopParams } from "./mappers/param-mapper";
+import type { PresetImporterContribution, SafelightAPI } from "./safelight";
 
-interface SafelightAPI {
-  version: number;
-  extensionId: string;
-  registerPresetImporter(c: {
-    id: string;
-    label: string;
-    extensions: string[];
-    parse(file: File): Promise<{
-      name: string;
-      params: Record<string, unknown>;
-    } | null>;
-  }): void;
-}
-
-declare global {
-  interface Window {
-    safelight?: SafelightAPI;
-  }
-}
-
-export function activate(api: SafelightAPI): void {
-  api.registerPresetImporter({
+export function activate(api: Pick<SafelightAPI, "registerPresetImporter">): void {
+  const importer: PresetImporterContribution = {
     id: "lightroom-preset-importer",
     label: "Lightroom preset (.xmp, .lrtemplate)",
     extensions: [".xmp", ".lrtemplate"],
@@ -44,7 +25,8 @@ export function activate(api: SafelightAPI): void {
 
       return null;
     },
-  });
+  };
+  api.registerPresetImporter(importer);
 }
 
 export function deactivate(): void {

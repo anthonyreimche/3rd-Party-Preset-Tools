@@ -8,8 +8,6 @@ type Importer = Parameters<Parameters<typeof activate>[0]["registerPresetImporte
 function registeredImporter(): Importer {
   const importers: Importer[] = [];
   activate({
-    version: 1,
-    extensionId: "lightroom-preset-importer",
     registerPresetImporter: (c) => importers.push(c),
   });
   expect(importers).toHaveLength(1);

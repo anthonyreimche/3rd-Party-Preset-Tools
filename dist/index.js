@@ -117,7 +117,7 @@ function attributeByLocalName(el, localName) {
 async function parseLrTemplatePreset(file) {
 	try {
 		const text = await file.text();
-		const name = extractLuaString(text, "title") || extractLuaString(text, "id") || file.name.replace(/\..+$/, "");
+		const name = displayText(extractLuaString(text, "title")) || extractLuaString(text, "internalName") || file.name.replace(/\.[^.]+$/, "");
 		const settings = extractLuaTable(text);
 		if (!settings || Object.keys(settings).length === 0) {
 			return null;
@@ -130,10 +130,26 @@ async function parseLrTemplatePreset(file) {
 		return null;
 	}
 }
+function displayText(value) {
+	if (value === null || !value.startsWith("$$$/")) return value;
+	const eq = value.indexOf("=");
+	return eq < 0 ? null : value.slice(eq + 1).trim() || null;
+}
 function extractLuaString(text, key) {
-	const pattern = new RegExp(`\\b${key}\\s*=\\s*["\']([^"\']*)["\']`, "i");
-	const match = text.match(pattern);
-	return match?.[1] || null;
+	const match = new RegExp(`\\b${key}\\s*=\\s*(?:(?:LOC|ZSTR)\\s*\\(?\\s*)?(?=["'])`, "i").exec(text);
+	if (!match) return null;
+	const start = match.index + match[0].length;
+	const end = skipString(text, start);
+	if (end - start < 2 || text[end - 1] !== text[start]) return null;
+	return unescapeLua(text.slice(start + 1, end - 1)) || null;
+}
+const LUA_ESCAPES = {
+	n: "\n",
+	r: "\r",
+	t: "	"
+};
+function unescapeLua(body) {
+	return body.replace(/\\(\d{1,3}|[\s\S])/g, (_, c) => /^\d/.test(c) ? String.fromCharCode(Number(c)) : LUA_ESCAPES[c] ?? c);
 }
 function extractLuaTable(text) {
 	const result = {};
@@ -199,7 +215,7 @@ function tableEntries(body) {
 	return entries;
 }
 function luaScalar(raw) {
-	if (/^(["'])[\s\S]*\1$/.test(raw)) return raw.slice(1, -1);
+	if (/^(["'])[\s\S]*\1$/.test(raw)) return unescapeLua(raw.slice(1, -1));
 	if (raw === "true" || raw === "false") return raw === "true";
 	if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw)) return parseFloat(raw);
 	return undefined;
@@ -339,6 +355,7 @@ async function mapLightroomToDevelopParams(lrPreset) {
 		delete params.temperature;
 		delete params.tint;
 	}
+	if ("Temperature" in lr && params.temperature === undefined) delete params.tint;
 	mapHSLAdjustments(params, lr);
 	mapToneCurves(params, lr);
 	mapColorGrading(params, lr);
@@ -512,7 +529,7 @@ function mapGrainParams(params, lr) {
 //#endregion
 //#region src/index.ts
 function activate(api) {
-	api.registerPresetImporter({
+	const importer = {
 		id: "lightroom-preset-importer",
 		label: "Lightroom preset (.xmp, .lrtemplate)",
 		extensions: [".xmp", ".lrtemplate"],
@@ -530,7 +547,8 @@ function activate(api) {
 			}
 			return null;
 		}
-	});
+	};
+	api.registerPresetImporter(importer);
 }
 function deactivate() {}
 

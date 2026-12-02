@@ -11,7 +11,7 @@ npm test          # Run tests
 npm run dev       # Watch mode for development
 ```
 
-Output: `dist/index.js` (the ESM bundle SafeLight loads)
+Output: `dist/index.js` (the ESM bundle Safelight loads)
 
 ## Architecture Overview
 
@@ -26,18 +26,18 @@ Convert raw file formats into a unified `LightroomPreset` structure.
   - Output: `{ name, settings }`
   - Extracts `crs:*` attributes from rdf:Description elements
 
-- **lrtemplate-parser.ts**: Parse Lua-like table syntax with regex
+- **lrtemplate-parser.ts**: Scan the Lua table without running it
   - Input: `.lrtemplate` File
   - Output: `{ name, settings }`
-  - Uses multiple regexes for strings, numbers, booleans
+  - Matches braces and skips quoted strings to find the `settings` table, then reads its direct entries (strings, numbers, booleans, point-curve lists)
   - No full Lua interpreter needed
 
 ### 2. **Mappers** (`src/mappers/`)
 
-Convert `LightroomPreset.settings` into SafeLight's `DevelopParams`.
+Convert `LightroomPreset.settings` into Safelight's `DevelopParams`.
 
 - **mapping-table.ts**: Declarative definition of 25+ parameter mappings
-  - Each mapping: Lightroom key(s) → SafeLight field + transformation
+  - Each mapping: Lightroom key(s) → Safelight field + transformation
   - Transformations handle range conversion, clamping, scale
   - Special cases documented inline
 
@@ -48,7 +48,7 @@ Convert `LightroomPreset.settings` into SafeLight's `DevelopParams`.
 
 ### 3. **Entry Point** (`src/index.ts`)
 
-Register with SafeLight's extension API.
+Register with Safelight's extension API.
 
 - Implements `activate(api)` exported as default
 - Calls `api.registerPresetImporter({...})`
@@ -78,37 +78,37 @@ Adobe Camera Raw settings stored as XML attributes in the `crs:` namespace:
 Lua table syntax (subset actually used by Lightroom):
 
 ```lua
-{
+s = {
   id = "uuid",
+  internalName = "Preset Name",
   title = "Preset Name",
-  Exposure = 0.5,
-  Contrast = 1.2,
-  Saturation = -20,
-  settings = {
-    -- nested settings (not used for basic presets)
-  }
+  type = "Develop",
+  value = {
+    settings = {
+      Exposure2012 = 0.5,
+      Contrast2012 = 12,
+      Saturation = -20,
+    },
+    uuid = "uuid",
+  },
+  version = 0,
 }
 ```
 
-**Parser strategy**: Regex-based extraction (no full Lua parser)
-
-```typescript
-// Pattern: key = value (handles strings, numbers, booleans)
-const pattern = /(\w+)\s*=\s*(["\']|[\d\-.]|-?true|false)/;
-```
+**Parser strategy**: a brace-matching scanner (no full Lua parser). It finds the `settings` table (or the outermost table when there is none), reads that table's direct `key = value` entries, pairs each point curve's flat `x, y, x, y, …` list, and leaves out other nested tables, such as a profile's own parameters.
 
 **Why not Lua.js or another parser?**
 - Lightroom only uses a tiny subset (assignments, strings, numbers, booleans, ignore tables)
-- A regex-based approach is 100x smaller and just as robust
+- A small scanner is far smaller and covers the subset Lightroom writes
 - If a preset uses exotic Lua syntax, it silently fails (graceful degradation)
 
 ## Parameter Mapping Reference
 
 ### Scales: values pass through
 
-Lightroom writes each slider as it reads in its own UI, and SafeLight's sliders use the same scales. A mapping therefore never rescales; it only clamps to SafeLight's range (see `within()` in `mapping-table.ts`):
+Lightroom writes each slider as it reads in its own UI, and Safelight's sliders use the same scales. A mapping therefore never rescales; it only clamps to Safelight's range (see `within()` in `mapping-table.ts`):
 
-| Lightroom key | SafeLight field | Range |
+| Lightroom key | Safelight field | Range |
 |---|---|---|
 | `Exposure2012` (or 2010 `Exposure`) | exposure | −5 to +5 EV |
 | `Contrast2012`, `Highlights2012`, `Shadows2012`, `Whites2012`, `Blacks2012` | contrast … blacks | ±100 |
@@ -129,8 +129,8 @@ Pitfalls the tests pin:
 - **Tone curves** — `ToneCurvePV2012` and its `Red`/`Green`/`Blue` variants. The XMP parser turns each `rdf:Seq` of `"x, y"` points into `[x, y]` pairs on 0–255; the mapper rescales them to 0–1. Missing channels become the identity curve.
 - **Colour grading** — shadow and highlight hue/saturation are still written under `SplitToning*` names; `ColorGrade*` wins when both exist. Midtone, global and every luminance come from `ColorGrade*`. Blending/Balance have no counterpart, so the shadow/highlight ranges keep their defaults.
 - **Vignette** — the post-crop vignette (`PostCropVignetteAmount/Midpoint/Roundness/Feather/HighlightContrast`). Plain `Vignette*` keys are lens vignetting correction.
-- **Grain** — `GrainAmount`, `GrainSize` (SafeLight's minimum is 25), `GrainFrequency` → roughness.
-- **Black & white** — `ConvertToGrayscale` → saturation −100 (no B&W mode in SafeLight).
+- **Grain** — `GrainAmount`, `GrainSize` (Safelight's minimum is 25), `GrainFrequency` → roughness.
+- **Black & white** — `ConvertToGrayscale` → saturation −100 (no B&W mode in Safelight).
 
 ### Only the preset's own settings
 
@@ -138,7 +138,7 @@ A preset embeds its camera profile under `crs:Look`, with its own nested `rdf:De
 
 ### Unsupported Parameters
 
-Camera profiles, lens profiles and lens vignetting, automatic CA, the B&W mix weights, colour grading Blending/Balance, JPEG-relative white balance (`IncrementalTemperature`/`IncrementalTint`), masks, crop and transform. They are silently skipped. Tone curves don't import from `.lrtemplate` yet (they're Lua arrays the regex parser doesn't extract).
+Camera profiles, lens profiles and lens vignetting, automatic CA, the B&W mix weights, colour grading Blending/Balance, JPEG-relative white balance (`IncrementalTemperature`/`IncrementalTint`), masks, crop and transform. They are silently skipped.
 
 ## Adding New Parameter Mappings
 
@@ -146,13 +146,13 @@ Camera profiles, lens profiles and lens vignetting, automatic CA, the B&W mix we
 
 Find it in a sample .xmp or .lrtemplate file. For example: `Temperature`, `Clarity`, `GrainAmount`.
 
-### 2. Identify the SafeLight Target
+### 2. Identify the Safelight Target
 
-Check `src/types.ts` (mirrors `src/catalog/types.ts` from Safelight) for the exact field name and type.
+Check `DevelopParams` in `src/safelight.d.ts` (copied from Safelight's `extension-types/safelight.d.ts`) for the exact field name and type.
 
 ### 3. Check the Scales Match
 
-Confirm the Lightroom value and the SafeLight field use the same scale (they almost always do). The transform then only clamps to SafeLight's range with `within(min, max)`.
+Confirm the Lightroom value and the Safelight field use the same scale (they almost always do). The transform then only clamps to Safelight's range with `within(min, max)`.
 
 ### 4. Add to Mapping Table
 
@@ -201,7 +201,7 @@ npm test
 1. Create a test preset in Lightroom: `.xmp` + `.lrtemplate` files
 2. Import via PresetsPanel UI
 3. Apply to a photo in Develop module
-4. Visually compare: Lightroom original vs. SafeLight imported
+4. Visually compare: Lightroom original vs. Safelight imported
 
 ### Regression Testing
 
@@ -217,7 +217,7 @@ Run fixtures through parser + mapper on each build to catch regressions.
 
 ### Issue: "Preset imports but adjustments are off"
 
-**Cause**: SafeLight's rendering pipeline differs from Lightroom's. Tone curves, colour spaces, defaults are different.
+**Cause**: Safelight's rendering pipeline differs from Lightroom's. Tone curves, colour spaces, defaults are different.
 
 **Fix**: Document as expected behaviour in README. Some users may need to tweak imported presets manually.
 
@@ -226,9 +226,8 @@ Run fixtures through parser + mapper on each build to catch regressions.
 **Cause**: Missing entry in mapping-table.ts or Lightroom key name mismatch.
 
 **Fix**: 
-1. Check browser console for unsupported parameter warnings
-2. Add a new mapping entry
-3. Look up the exact LR key name in the source preset file
+1. Look up the exact LR key name in the source preset file (the importer logs nothing)
+2. Add a new mapping entry, with a test
 
 ## Build & Deployment
 
@@ -238,9 +237,9 @@ Run fixtures through parser + mapper on each build to catch regressions.
 npm run build
 ```
 
-Creates `dist/index.js` — a single ESM file ready for SafeLight.
+Creates `dist/index.js` — a single ESM file ready for Safelight.
 
-> **Important:** `dist/index.js` must be **committed** to the repo. SafeLight's
+> **Important:** `dist/index.js` must be **committed** to the repo. Safelight's
 > "Install from GitHub" flow downloads the repo source tarball and looks for the
 > entry bundle named in `safelight.json` (`main: "dist/index.js"`). If `dist/` is
 > git-ignored, installs fail with `Entry bundle "dist/index.js" not found in repo`.
@@ -248,20 +247,20 @@ Creates `dist/index.js` — a single ESM file ready for SafeLight.
 
 ### Install from GitHub (Extensions store)
 
-In SafeLight, install by `owner/repo` (optionally `owner/repo#branch`). SafeLight
+In Safelight, install by `owner/repo` (optionally `owner/repo#branch`). Safelight
 fetches the tarball for that ref and copies the committed files — including
 `dist/index.js` — into the plugins directory. No build runs on install, so the
 bundle has to already be in the repo.
 
 ### For manual / local installation
 
-Copy the entire extension folder (with a built `dist/`) to SafeLight's plugins directory:
+Copy the entire extension folder (with a built `dist/`) to Safelight's plugins directory:
 
-**macOS**: `~/Library/Application Support/SafeLight/plugins/`  
-**Windows**: `C:\Users\<user>\AppData\Roaming\SafeLight\plugins\`  
-**Linux**: `~/.config/SafeLight/plugins/`
+**macOS**: `~/Library/Application Support/Safelight/plugins/`  
+**Windows**: `C:\Users\<user>\AppData\Roaming\Safelight\plugins\`  
+**Linux**: `~/.config/Safelight/plugins/`
 
-Then restart SafeLight or reload extensions.
+Then restart Safelight or reload extensions.
 
 ### Version Bump
 
@@ -310,7 +309,7 @@ This keeps concerns separate and lets each importer fail independently.
 ## Performance Considerations
 
 - **File size**: Expect .xmp and .lrtemplate files to be < 10 KB
-- **Parse time**: Regex-based parsing is instant (< 10 ms)
+- **Parse time**: Scanning is instant (< 10 ms)
 - **Map time**: Transformation is O(n) in number of mappings, typically < 5 ms
 - **Total**: End-to-end import should take < 50 ms (not noticeable to user)
 
@@ -319,8 +318,8 @@ No optimization needed for typical use cases.
 ## Security
 
 - **No network requests** — Files are parsed locally
-- **No eval()** — String-based regex parsing only
-- **No file write** — Importer is read-only (SafeLight manages saves)
+- **No eval()** — the Lua table is scanned as text, never run
+- **No file write** — Importer is read-only (Safelight manages saves)
 - **File.text()** — Uses browser Blob API, safe for UTF-8 text
 
 No security concerns for this use case.
@@ -344,7 +343,7 @@ parse: async (file: File) => {
 }
 ```
 
-Then open DevTools in SafeLight (`Cmd+Opt+I` on Mac, `Ctrl+Shift+I` on Windows) and check the Console tab during import.
+Then open the console with the Developer Tools extension installed (Safelight has no DevTools shortcut of its own on Windows) and watch it during import. Remove the logging before release.
 
 ### Inspect Parsed Settings
 
@@ -369,8 +368,8 @@ You can see the exact `params` that were imported.
 
 ## Related Issues
 
-- SafeLight #21: Camera profiles & lens correction
-- SafeLight #XX: Colour grading wheels UI (would enable better split-toning mapping)
+- Safelight #21: Camera profiles & lens correction
+- Safelight #XX: Colour grading wheels UI (would enable better split-toning mapping)
 
 ---
 

@@ -1,9 +1,9 @@
-import { ColorGradingRange, CurvePoint, DevelopParams, HSLValues, ToneCurves } from "../types";
+import type { ColorGradingRange, CurvePoint, DevelopParams, HSLValues, ToneCurves } from "../safelight";
 import { LightroomPreset } from "../parsers/parser-types";
 import { asNumber, clamp } from "../utils/numeric";
 import { MAPPING_TABLE } from "./mapping-table";
 
-type LrSettings = Record<string, unknown>;
+type LrSettings = LightroomPreset["settings"];
 
 export async function mapLightroomToDevelopParams(
   lrPreset: LightroomPreset,
@@ -27,6 +27,9 @@ export async function mapLightroomToDevelopParams(
     delete params.temperature;
     delete params.tint;
   }
+  // Temperature and tint are one white balance: a tint without its
+  // temperature would leave the photo half-balanced.
+  if ("Temperature" in lr && params.temperature === undefined) delete params.tint;
 
   mapHSLAdjustments(params, lr);
   mapToneCurves(params, lr);

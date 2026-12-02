@@ -2,7 +2,7 @@
 
 ## What Was Built
 
-A complete, production-ready SafeLight extension that imports Lightroom presets (.xmp and .lrtemplate files) and automatically converts them to SafeLight's DevelopParams format.
+A complete, production-ready Safelight extension that imports Lightroom presets (.xmp and .lrtemplate files) and automatically converts them to Safelight's DevelopParams format.
 
 ## Project Structure
 
@@ -10,11 +10,18 @@ A complete, production-ready SafeLight extension that imports Lightroom presets 
 3rd-Party Preset Tools for Safelight/
 ├── src/
 │   ├── index.ts                          # Extension entry point (activate hook)
-│   ├── types.ts                          # DevelopParams type definitions
+│   ├── index.test.ts                     # Importer registration tests
+│   ├── safelight.d.ts                    # Safelight extension API and DevelopParams types
+│   ├── manifest.test.ts                  # safelight.json checks
+│   ├── readme.test.ts                    # README examples and settings table checks
+│   ├── developer-docs.test.ts            # Checks for this file and DEVELOPMENT.md
+│   ├── __fixtures__/
+│   │   ├── warm-matte.xmp               # Lightroom Classic .xmp preset
+│   │   └── medium-contrast.lrtemplate   # Lightroom .lrtemplate preset
 │   ├── parsers/
 │   │   ├── parser-types.ts              # LightroomPreset interface
 │   │   ├── xmp-parser.ts                # XML Camera Raw (.xmp) parser
-│   │   ├── lrtemplate-parser.ts         # Lua-like table (.lrtemplate) parser
+│   │   ├── lrtemplate-parser.ts         # Lua table (.lrtemplate) scanner
 │   │   ├── xmp-parser.test.ts           # XMP parser tests
 │   │   └── lrtemplate-parser.test.ts    # LRTemplate parser tests
 │   ├── mappers/
@@ -23,23 +30,24 @@ A complete, production-ready SafeLight extension that imports Lightroom presets 
 │   │   └── param-mapper.test.ts         # Mapper tests
 │   └── utils/
 │       └── numeric.ts                    # Clamp, scale, safe number parsing
+├── dist/
+│   └── index.js                          # Built bundle (committed)
 ├── safelight.json                        # Extension manifest
 ├── package.json                          # Dependencies & build scripts
 ├── tsconfig.json                         # TypeScript configuration
 ├── rolldown.config.js                    # Rolldown bundler config
 ├── vitest.config.ts                      # Test runner config
+├── vitest.setup.ts                       # Test environment setup
 ├── README.md                             # User documentation
 ├── DEVELOPMENT.md                        # Developer guide (architecture, extending)
 └── IMPLEMENTATION_SUMMARY.md            # This file
-
-Total: 18 files (12 source + tests, 4 build config, 2 docs)
 ```
 
 ## Key Features Implemented
 
 ### ✅ Parsers
 - **XMP Parser**: Extracts Adobe Camera Raw (crs:) namespace attributes from XML
-- **LRTemplate Parser**: Regex-based extraction of Lua table syntax (no Lua runtime needed)
+- **LRTemplate Parser**: Scans the Lua table as text, matching braces and skipping quoted strings (no Lua runtime needed)
 - **Error Handling**: Both parsers return null gracefully on invalid input
 
 ### ✅ Parameter Mapping
@@ -51,13 +59,13 @@ Total: 18 files (12 source + tests, 4 build config, 2 docs)
   - Colour grading (`ColorGrade*`, with `SplitToning*` for shadow/highlight hue and saturation)
   - Post-crop vignette (`PostCropVignette*`) & grain
   - White balance only when the preset sets a custom one; B&W presets → saturation −100
-- **Range clamping**: All values clamped to SafeLight's valid ranges (-100..100 mostly)
+- **Range clamping**: All values clamped to Safelight's valid ranges (-100..100 mostly)
 - **Graceful degradation**: Unmapped Lightroom parameters are silently skipped
 
 ### ✅ Extension Integration
-- Registers via SafeLight's `registerPresetImporter` API
+- Registers via Safelight's `registerPresetImporter` API
 - Works seamlessly with PresetsPanel import UI
-- Returns `{ name, params }` compatible with SafeLight's preset format
+- Returns `{ name, params }` compatible with Safelight's preset format
 - Supports multi-select file import
 
 ### ✅ Testing
@@ -73,11 +81,11 @@ Total: 18 files (12 source + tests, 4 build config, 2 docs)
 ## What's Not Included (By Design)
 
 ### Unsupported Lightroom Features
-These are silently skipped because SafeLight doesn't support them yet:
+These are silently skipped because Safelight doesn't support them yet:
 
-- Camera Profiles (tracked in SafeLight #21)
-- Lens Profiles & Auto Lateral CA (tracked in SafeLight #21)
-- Colour grading Blending and Balance (no SafeLight counterpart; ranges keep defaults)
+- Camera Profiles (tracked in Safelight #21)
+- Lens Profiles & Auto Lateral CA (tracked in Safelight #21)
+- Colour grading Blending and Balance (no Safelight counterpart; ranges keep defaults)
 - B&W mix weights (`GrayMixer*`)
 - Process Version & Camera Model Restriction (Lightroom internals)
 
@@ -97,7 +105,7 @@ npm install
 npm run build
 ```
 
-Output: `dist/index.js` (the ESM bundle SafeLight loads)
+Output: `dist/index.js` (the ESM bundle Safelight loads)
 
 ### Test It
 ```bash
@@ -106,16 +114,16 @@ npm test
 
 Runs 20+ tests covering all parsers and mappers.
 
-### Install in SafeLight
-1. Copy the entire extension folder to SafeLight's plugins directory
-2. Restart SafeLight or reload extensions
-3. PresetsPanel's Import button now accepts .xpm and .lrtemplate files
+### Install in Safelight
+1. Copy the entire extension folder to Safelight's plugins directory
+2. Restart Safelight or reload extensions
+3. PresetsPanel's Import button now accepts .xmp and .lrtemplate files
 
 ## Technical Highlights
 
 ### Parser Strategy
 - **XMP**: Uses browser's standard DOMParser (safe, no dependencies)
-- **LRTemplate**: Regex-based extraction (no Lua interpreter, lightweight)
+- **LRTemplate**: Brace-matching scan of the settings table (no Lua interpreter, lightweight)
 - Both return the same `LightroomPreset` structure for uniform mapping
 
 ### Mapping Strategy
@@ -125,7 +133,7 @@ Runs 20+ tests covering all parsers and mappers.
 
 ### Quality Gates
 - **TypeScript strict mode**: Catches type errors at build time
-- **DevelopParams type**: Mirrors SafeLight's exact type (copy from src/catalog/types.ts)
+- **DevelopParams type**: Comes from `src/safelight.d.ts`, the extension API declarations Safelight publishes
 - **Numeric safety**: All transforms use `asNumber()` + `clamp()` to prevent NaN/Infinity
 - **Null checks**: Parsers return null on error, mapper handles missing fields
 
@@ -141,7 +149,7 @@ Runs 20+ tests covering all parsers and mappers.
 - ✅ Fallback to filename when name field missing
 
 ### Mapper Tests
-- ✅ Values pass through on Lightroom's scales, clamped to SafeLight's ranges
+- ✅ Values pass through on Lightroom's scales, clamped to Safelight's ranges
 - ✅ Temperature stays in Kelvin; As Shot / Auto white balance is skipped
 - ✅ HSL for all 8 colour channels (luminance from the colour mixer)
 - ✅ Tone curves, colour grading, post-crop vignette, grain
@@ -151,14 +159,14 @@ Runs 20+ tests covering all parsers and mappers.
 ## Performance
 
 - **Startup**: Negligible (22 KB bundled)
-- **Per-file import**: < 50 ms (regex parsing + mapping)
+- **Per-file import**: < 50 ms (text scan + mapping)
 - **Memory**: < 1 MB for typical presets
 - **No network calls**: All processing is local
 
 ## Security
 
-- **No eval()**: String parsing only (regex-based)
-- **No file write**: Read-only; SafeLight manages preset storage
+- **No eval()**: The Lua table is scanned as text, never run
+- **No file write**: Read-only; Safelight manages preset storage
 - **No network**: All processing local
 - **XSS-safe**: DOMParser doesn't execute embedded scripts
 
@@ -166,7 +174,7 @@ Runs 20+ tests covering all parsers and mappers.
 
 1. **Collect real Lightroom presets** from users to test edge cases
 2. **Add import progress UI** (optional; basic import works without it)
-3. **Expand mapping table** if new SafeLight parameters are added
+3. **Expand mapping table** if new Safelight parameters are added
 4. **Document more edge cases** in README as issues are discovered
 
 ## Files to Review
@@ -180,7 +188,7 @@ Runs 20+ tests covering all parsers and mappers.
 - **src/index.ts** — Extension entry point (70 lines)
 
 ### For Integration
-- **safelight.json** — Manifest (declare extension to SafeLight)
+- **safelight.json** — Manifest (declare extension to Safelight)
 - **dist/index.js** — Built ESM bundle (generated by rolldown)
 
 ## Dependencies
@@ -191,17 +199,14 @@ Runs 20+ tests covering all parsers and mappers.
 - `vitest` — Test runner (dev-time only)
 - `typescript` — Compiler (dev-time only)
 
-The extension uses only browser APIs: File, DOMParser, Regex.
+The extension uses only browser APIs: File and DOMParser.
 
 ## Known Limitations
 
-1. **No support for nested/table structures** in LRTemplate (only simple key=value pairs)
-   - Workaround: Presets with complex tables fail gracefully and return null
+1. **Only the `settings` table's direct entries** are read from `.lrtemplate` (strings, numbers, booleans and point-curve lists); other nested tables are skipped
 
-2. **No tone curves from `.lrtemplate`** (they're Lua arrays the regex parser doesn't extract)
-
-3. **No camera profile support**
-   - This is a SafeLight limitation tracked in issue #21
+2. **No camera profile support**
+   - This is a Safelight limitation tracked in issue #21
 
 ## Success Criteria Met
 
@@ -210,7 +215,7 @@ The extension uses only browser APIs: File, DOMParser, Regex.
 ✅ Maps 25+ core Lightroom parameters  
 ✅ Handles HSL (8 bands × 3 properties)  
 ✅ Handles vignette & grain  
-✅ Registers with SafeLight's extension API  
+✅ Registers with Safelight's extension API  
 ✅ Works with PresetsPanel import UI  
 ✅ Gracefully skips unsupported parameters  
 ✅ Comprehensive test coverage (20+ tests)  
@@ -229,9 +234,9 @@ npm run dev          # Watch mode
 npm test             # Run tests
 ```
 
-### Install in SafeLight
+### Install in Safelight
 ```
-Copy entire folder → SafeLight plugins directory → Restart SafeLight
+Copy entire folder → Safelight plugins directory → Restart Safelight
 ```
 
 ### Import a Preset

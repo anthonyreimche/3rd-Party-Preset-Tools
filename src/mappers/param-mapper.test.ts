@@ -85,6 +85,13 @@ describe("Parameter Mapper", () => {
     expect(await map({ Temperature: 20 })).toEqual({});
   });
 
+  // Temperature and tint are one white balance; tint alone would leave the
+  // photo half-balanced.
+  it("drops the tint when the preset's temperature is unusable", async () => {
+    expect(await map({ WhiteBalance: "Custom", Temperature: 1500, Tint: 10 })).toEqual({});
+    expect(await map({ Temperature: 20, Tint: 10, Exposure2012: -0.5 })).toEqual({ exposure: -0.5 });
+  });
+
   it("reads Lightroom's detail key names", async () => {
     const params = await map({
       Sharpness: 40,

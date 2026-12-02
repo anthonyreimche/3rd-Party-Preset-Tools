@@ -1,4 +1,4 @@
-import { DevelopParams } from "../types";
+import type { DevelopParams } from "../safelight";
 import { asNumber, clamp } from "../utils/numeric";
 
 // Keys of DevelopParams whose value is a plain number. The main mapping loop

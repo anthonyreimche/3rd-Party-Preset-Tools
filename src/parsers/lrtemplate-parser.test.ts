@@ -201,4 +201,70 @@ describe("LRTemplate Parser", () => {
     expect(result?.settings.ToneCurveName2012).toBe("Custom {copy}");
     expect(result?.settings.Exposure).toBe(0.5);
   });
+
+  it("keeps an apostrophe in a double-quoted title", async () => {
+    const content = `s = {
+  title = "Kate's Golden Hour",
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "kate.lrtemplate"));
+    expect(result?.name).toBe("Kate's Golden Hour");
+  });
+
+  it("reads escaped quotes inside a title", async () => {
+    const content = `s = {
+  title = "Tricky {Brace}, \\"Quoted\\"",
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "tricky.lrtemplate"));
+    expect(result?.name).toBe('Tricky {Brace}, "Quoted"');
+  });
+
+  it("keeps a double quote in a single-quoted title", async () => {
+    const content = `s = {
+  title = 'The "Best" Look',
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "best.lrtemplate"));
+    expect(result?.name).toBe('The "Best" Look');
+  });
+  it("reads the default text of a localised title", async () => {
+    const content = `s = {
+  id = "0A1B2C3D-0000-0000-0000-000000000001",
+  internalName = "Matte Fade",
+  title = LOC "$$$/AgDevelop/Presets/Custom/MatteFade=Matte Fade",
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "loc-title.lrtemplate"));
+    expect(result?.name).toBe("Matte Fade");
+  });
+
+  it("reads a ZSTR title written as a call", async () => {
+    const content = `s = {
+  title = ZSTR("$$$/AgDevelop/Presets/Faded=Faded Film"),
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "faded.lrtemplate"));
+    expect(result?.name).toBe("Faded Film");
+  });
+
+  it("falls back to internalName when a localised title has no default text", async () => {
+    const content = `s = {
+  id = "0A1B2C3D-0000-0000-0000-000000000002",
+  internalName = "Soft Light",
+  title = LOC "$$$/AgDevelop/Presets/SoftLight",
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "soft.lrtemplate"));
+    expect(result?.name).toBe("Soft Light");
+  });
+
+  it("names a preset after its file, never its id, when it has no title", async () => {
+    const content = `s = {
+  id = "0A1B2C3D-0000-0000-0000-000000000003",
+  value = { settings = { Exposure2012 = 0.5 } },
+}`;
+    const result = await parseLrTemplatePreset(new File([content], "Night Walk.lrtemplate"));
+    expect(result?.name).toBe("Night Walk");
+  });
 });
