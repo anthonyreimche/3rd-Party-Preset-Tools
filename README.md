@@ -143,6 +143,10 @@ Safelight shows a notice when a file holds no develop settings it can read.
 - Check that the file is a well-formed `.xmp` (XML) or `.lrtemplate` (Lua table) preset, not a different file with the same extension
 - Open the file in a text editor and check that it contains develop settings such as `Exposure2012`
 
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, the importer's name in the Presets panel's Import menu follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Imported presets keep the names they were saved with.
+
 ## Development
 
 ### Build

@@ -15,6 +15,7 @@ A complete, production-ready Safelight extension that imports Lightroom presets 
 │   ├── manifest.test.ts                  # safelight.json checks
 │   ├── readme.test.ts                    # README examples and settings table checks
 │   ├── developer-docs.test.ts            # Checks for this file and DEVELOPMENT.md
+│   ├── i18n.test.ts                      # Locale file checks
 │   ├── __fixtures__/
 │   │   ├── warm-matte.xmp               # Lightroom Classic .xmp preset
 │   │   └── medium-contrast.lrtemplate   # Lightroom .lrtemplate preset
@@ -32,6 +33,7 @@ A complete, production-ready Safelight extension that imports Lightroom presets 
 │       └── numeric.ts                    # Clamp, scale, safe number parsing
 ├── dist/
 │   └── index.js                          # Built bundle (committed)
+├── locales/                              # Translations of the registered text, keyed by the English
 ├── safelight.json                        # Extension manifest
 ├── package.json                          # Dependencies & build scripts
 ├── tsconfig.json                         # TypeScript configuration
