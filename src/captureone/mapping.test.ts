@@ -27,6 +27,10 @@ describe("a Capture One style file", () => {
     expect(parseStyle(text, "file")).toBeNull();
   });
 
+  it("may end in zero bytes, as the program's own settings files do", () => {
+    expect(parseStyle(`${style(entry("Exposure", "1"))}\n\0\0\0`, "file")?.values.get("Exposure")).toBe("1");
+  });
+
   it("may start with a byte order mark", () => {
     expect(parseStyle(`\uFEFF${style(entry("Exposure", "1"))}`, "file")?.values.get("Exposure")).toBe("1");
   });
@@ -58,6 +62,8 @@ describe("what comes across", () => {
       Midtone: "0;0;0;0", TargetHighlight: "1;1;1;1", TargetShadow: "0;0;0;0", ColorBalance: "1;1;1", Vignetting: "0|1|0|1", FilmGrainAmount: "0",
       FilmGrainType: "2", BwEnabled: "0", BwRed: "30", Moire: "0;8", UsmAmount: "0", UsmRadius: "1", ColorCorrections: "1,1,1,0,0,0,127,63,119",
       Name: "x", UUID: "y", StyleSource: "Styles",
+      GeometryKeystoneAmount: "100", GeometryKeystoneAspect: "0", GeometryKeystoneFocalLength: "1.1285400390625", GeometryKeystoneTiltX: "0",
+      GeometryCanvasClipping: "2", CropOutsideImage: "1", Flip: "0", LensIdGuid: "E936EE15", LensRevisionIdGuid: "A44D1953", LensLccLightFalloff: "1",
     };
     expect(mapped(neutral)).toEqual({ params: {}, leftOut: [], unknown: [] });
   });
@@ -86,6 +92,12 @@ describe("what is left out", () => {
     [{ Vignetting: "-1.5|1|0|1" }, "vignette", undefined],
     [{ UsmAmount: "140" }, "sharpening", undefined],
     [{ NrAmount: "25" }, "noiseReduction", undefined],
+    [{ GeometryKeystoneTiltX: "2.5" }, "perspective", undefined],
+    [{ GeometryKeystoneAspect: "-4" }, "perspective", undefined],
+    [{ Flip: "1" }, "rotation", undefined],
+    [{ PurpleFringingAmount: "30" }, "moire", undefined],
+    [{ UsmHaloControl: "20" }, "sharpening", undefined],
+    [{ ColorCastCorrection: "1" }, "lens", undefined],
     [{ FilmCurve: "Auto.fcrv" }, "baseCharacteristics", undefined],
   ] as const)("%o is told as %s", (values, control, amount) => {
     expect(mapped(values)).toEqual({ params: {}, leftOut: [amount === undefined ? { control } : { control, amount }], unknown: [] });

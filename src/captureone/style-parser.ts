@@ -13,9 +13,12 @@ export interface CaptureOneStyle {
 
 const DECLARATION = /^\uFEFF?\s*<\?xml[^>]*\?>/;
 
+/** The zero bytes the program fills the end of a photo's settings file with. */
+const PADDING = /\0+\s*$/;
+
 /** A file's elements under one root, or null when they aren't well formed. */
 export function parseEntryFile(text: string): Element | null {
-  const parsed = new DOMParser().parseFromString(`<file>${text.replace(DECLARATION, "").replace(/^\uFEFF/, "")}</file>`, "application/xml");
+  const parsed = new DOMParser().parseFromString(`<file>${text.replace(PADDING, "").replace(DECLARATION, "").replace(/^\uFEFF/, "")}</file>`, "application/xml");
   return parsed.querySelector("parsererror") ? null : parsed.documentElement;
 }
 

@@ -115,12 +115,13 @@ const RULES: readonly Rule[] = [
   group("splitTones", isNot(0), "BwLightSaturation", "BwDarkSaturation"),
   group("vignette", firstIsNot(0), "Vignetting"),
   slider("grain", "FilmGrainAmount"),
-  group("sharpening", isNot(0), "UsmAmount"),
+  group("sharpening", isNot(0), "UsmAmount", "UsmHaloControl"),
   group("noiseReduction", isNot(0), "NrAmount", "CnrAmount", "BrAmount", "CleanLongExposureAmount"),
-  group("moire", firstIsNot(0), "Moire", "PurpleFringing"),
-  group("lens", isNot(0), "ChromaticAberEnabled", "LensShift", "LensTilt", "LensLCCDustRemovalEnabled", "LensLccLightFalloffAmount"),
+  group("moire", firstIsNot(0), "Moire", "PurpleFringing", "PurpleFringingAmount"),
+  group("lens", isNot(0), "ChromaticAberEnabled", "LensShift", "LensTilt", "LensLCCDustRemovalEnabled", "LensLccLightFalloffAmount", "ColorCastCorrection"),
+  group("perspective", isNot(0), "GeometryKeystoneTiltX", "GeometryKeystoneTiltY", "GeometryKeystoneAspect"),
   group("crop", isNot(0), "Crop"),
-  group("rotation", isNot(0), "Rotation"),
+  group("rotation", isNot(0), "Rotation", "Flip"),
 ];
 
 const RULE_OF = new Map(RULES.flatMap((rule) => rule.keys.map((key) => [key.toLowerCase(), rule] as const)));
@@ -136,9 +137,12 @@ const MIX = ["bwred", "bwyellow", "bwgreen", "bwcyan", "bwblue", "bwmagenta"];
 /** Settings that name the file, say how another works, or describe the lens. */
 const NOTHING_LOST = new Set([
   "name", "uuid", "stylesource", "exposure", "saturation", "bwenabled", "bwlighthue", "bwdarkhue", "claritymethod", "dehazecolor", "enabled",
-  "filmgraintype", "filmgraingranularity", "filmgraindensity", "noisedetailsamount", "targetenable", "usmmethod", "usmradius", "usmthreshold",
-  "lensaperture", "lenschromafringing", "lensfocallength", "lensgeoabr", "lensid", "lenslightfalloff", "lensopticcenter", "lensopticcenterenabled",
-  "lensradialblur", "lensshiftdirection", "lensshiftxy", "lenstiltdirection", ...CURVES.map(([key]) => key), ...MIX,
+  "cropoutsideimage", "filmgraintype", "filmgraingranularity", "filmgraindensity", "geometrycanvasclipping", "geometrykeystoneamount",
+  "geometrykeystonefocallength", "noisedetailsamount", "targetenable", "usmmethod", "usmradius", "usmthreshold", "lensaperture",
+  "lenschromafringing", "lensfocallength", "lensgeoabr", "lensid", "lensidguid", "lensrevisionidguid", "lenslcclightfalloff", "lenslightfalloff",
+  "lensopticcenter", "lensopticcenterenabled", "lensradialblur", "lensshiftdirection", "lensshiftxy", "lenstiltdirection",
+  ...CURVES.map(([key]) => key), ...MIX,
+
 ]);
 const PERSPECTIVE = /^(keystone|perspective)/;
 const SETTING_NAME = /^[A-Z][A-Za-z0-9_]{1,40}$/;
