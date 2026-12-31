@@ -46,6 +46,12 @@ Convert `LightroomPreset.settings` into Safelight's `DevelopParams`.
   - Handle special structures: HSL, vignette, grain
   - Return `{ name, params }`
 
+### Capture One styles (`src/captureone/`)
+
+- **style-parser.ts**: Reads the `<E K="…" V="…"/>` entries. `parseEntryFile` and `entriesIn` are also used by the Catalogue Import extension for session settings (`.cos`), as is `mapSettings`: keep them free of the preset importer
+- **mapping.ts**: `RULES` says which control a setting belongs to and when it is in use. A setting is mapped only where its unit is known (stops, curve points); anything else is left out by name
+- **importer.ts**: Returns the preset and tells what it came in without
+
 ### 3. **Entry Point** (`src/index.ts`)
 
 Register with Safelight's extension API.

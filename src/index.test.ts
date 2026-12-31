@@ -5,14 +5,12 @@ import { activate } from "./index";
 
 type Importer = Parameters<Parameters<typeof activate>[0]["registerPresetImporter"]>[0];
 
-function registeredImporter(): Importer {
+function registeredImporters(): Importer[] {
   const importers: Importer[] = [];
-  activate({
-    registerPresetImporter: (c) => importers.push(c),
-  });
-  expect(importers).toHaveLength(1);
-  return importers[0];
+  activate({ registerPresetImporter: (c: Importer) => importers.push(c) } as unknown as Parameters<typeof activate>[0]);
+  return importers;
 }
+const registeredImporter = () => registeredImporters()[0];
 
 const fixture = (name: string): File =>
   new File([readFileSync(resolve(__dirname, "__fixtures__", name))], name);
@@ -108,4 +106,11 @@ describe("Lightroom .lrtemplate preset import", () => {
       },
     });
   });
+});
+
+it("registers Capture One styles beside Lightroom presets, each with file types of its own", () => {
+  expect(registeredImporters().map((i) => i.extensions)).toEqual([
+    [".xmp", ".lrtemplate"],
+    [".costyle", ".copreset"],
+  ]);
 });

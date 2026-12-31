@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<SL Engine="1300">
+	<E K="BlackRecovery" V="0" />
+	<E K="BwEnabled" V="0" />
+	<E K="BwRed" V="12" />
+	<E K="Clarity" V="0" />
+	<E K="ColorBalance" V="1;1;1" />
+	<E K="ColorBalanceShadow" V="0.95;1;1.04" />
+	<E K="ColorCorrections" V="1,1,1,0,0,0,127,63,119,-28.8,28.8,-50,50,12,0,0,0,0" />
+	<E K="Contrast" V="3.20000004768372" />
+	<E K="Exposure" V="0.349999994039536" />
+	<E K="FilmGrainAmount" V="20" />
+	<E K="FilmGrainGranularity" V="35" />
+	<E K="FilmGrainType" V="2" />
+	<E K="GradationCurve" V="0,0.05;0.25,0.2;0.75,0.8;1,0.97" />
+	<E K="GradationCurveBlue" V="0,0.1;1,0.9" />
+	<E K="GradationCurveGreen" V="0,0;1,1" />
+	<E K="GradationCurveRed" V="0,0;0.4,0.4;1,1" />
+	<E K="GradationCurveY" V="0,0;1,1" />
+	<E K="Highlight" V="1;1;1;1" />
+	<E K="Name" V="Evening &amp; Film" />
+	<E K="Saturation" V="0" />
+	<E K="ShadowRecovery" V="12" />
+	<E K="StyleSource" V="Styles" />
+	<E K="UUID" V="00000000-0000-4000-8000-000000000417" />
+	<E K="Vignetting" V="-0.7|1|0|1" />
+</SL>

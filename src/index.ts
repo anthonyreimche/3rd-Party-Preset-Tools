@@ -1,9 +1,10 @@
 import { parseXmpPreset } from "./parsers/xmp-parser";
 import { parseLrTemplatePreset } from "./parsers/lrtemplate-parser";
 import { mapLightroomToDevelopParams } from "./mappers/param-mapper";
+import { importStyle } from "./captureone/importer";
 import type { PresetImporterContribution, SafelightAPI } from "./safelight";
 
-export function activate(api: Pick<SafelightAPI, "registerPresetImporter">): void {
+export function activate(api: Pick<SafelightAPI, "registerPresetImporter" | "i18n" | "ui">): void {
   const importer: PresetImporterContribution = {
     id: "lightroom-preset-importer",
     label: "Lightroom preset (.xmp, .lrtemplate)",
@@ -27,6 +28,13 @@ export function activate(api: Pick<SafelightAPI, "registerPresetImporter">): voi
     },
   };
   api.registerPresetImporter(importer);
+
+  api.registerPresetImporter({
+    id: "capture-one-style-importer",
+    label: "Capture One style (.costyle, .copreset)",
+    extensions: [".costyle", ".copreset"],
+    parse: (file) => importStyle(api, file),
+  });
 }
 
 export function deactivate(): void {

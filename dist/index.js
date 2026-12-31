@@ -527,6 +527,214 @@ function mapGrainParams(params, lr) {
 }
 
 //#endregion
+//#region src/captureone/mapping.ts
+const CONTROLS = {
+	layers: "Layers",
+	whiteBalance: "White balance",
+	baseCharacteristics: "Base curve and camera profile",
+	curve: "Curves that couldn't be read",
+	lumaCurve: "Luma curve",
+	levels: "Levels",
+	contrast: "Contrast",
+	brightness: "Brightness",
+	saturation: "Saturation",
+	highlights: "Highlights",
+	shadows: "Shadows",
+	whites: "Whites",
+	blacks: "Blacks",
+	clarity: "Clarity",
+	structure: "Structure",
+	dehaze: "Dehaze",
+	colourBalance: "Colour balance",
+	colourEditor: "Colour editor",
+	blackAndWhiteMix: "Black and white mix",
+	splitTones: "Split tones",
+	vignette: "Vignette",
+	grain: "Film grain",
+	sharpening: "Sharpening",
+	noiseReduction: "Noise reduction",
+	moire: "Moiré and purple fringing",
+	lens: "Lens corrections",
+	perspective: "Perspective corrections",
+	crop: "Crop",
+	rotation: "Rotation"
+};
+const numbersIn = (value) => value.split(/[;|,]/).map(Number);
+const isNot = (neutral) => (value) => numbersIn(value).some((n) => n !== neutral);
+const firstIsNot = (neutral) => (value) => numbersIn(value)[0] !== neutral;
+const isFilled = (value) => value !== "";
+const colourRangeMoves = (value) => value.split(";").some((range) => range.split(",").slice(3, 6).some((n) => Number(n) !== 0));
+const CURVE_POINTS = /^\s*(-?[\d.]+(?:e-?\d+)?)\s*,\s*(-?[\d.]+(?:e-?\d+)?)\s*$/i;
+function curveOf(value) {
+	const points = value.split(";").map((pair) => {
+		const [, x, y] = CURVE_POINTS.exec(pair) ?? [];
+		return {
+			x: Number(x),
+			y: Number(y)
+		};
+	});
+	const readable = points.length >= 2 && points.every(({ x, y }, i) => Number.isFinite(x) && Number.isFinite(y) && (i === 0 || x > points[i - 1].x));
+	return readable ? points.map(({ x, y }) => ({
+		x: clamp(x, 0, 1),
+		y: clamp(y, 0, 1)
+	})) : null;
+}
+const isStraight = (points) => points[0].x === 0 && points[points.length - 1].x === 1 && points.every(({ x, y }) => x === y);
+const curveBends = (value) => {
+	if (value === "") return false;
+	const points = curveOf(value);
+	return points === null || !isStraight(points);
+};
+const slider = (control, ...keys) => ({
+	keys,
+	control,
+	inUse: isNot(0),
+	slider: true
+});
+const group = (control, inUse, ...keys) => ({
+	keys,
+	control,
+	inUse
+});
+const RULES = [group("whiteBalance", isFilled, "WhiteBalance", "WhiteBalanceTemperature", "WhiteBalanceTint"), group("baseCharacteristics", isFilled, "FilmCurve", "ICCProfile"), group("lumaCurve", curveBends, "GradationCurveY"), group("levels", isNot(1), "Highlight", "TargetHighlight"), group("levels", isNot(0), "Shadow", "TargetShadow", "Midtone"), slider("contrast", "Contrast"), slider("brightness", "Brightness"), slider("highlights", "HighlightRecovery", "HighlightRecoveryEx"), slider("shadows", "ShadowRecovery"), slider("whites", "WhiteRecovery"), slider("blacks", "BlackRecovery"), slider("clarity", "Clarity"), slider("structure", "ClarityStructure"), slider("dehaze", "DehazeAmount"), group("colourBalance", isNot(1), "ColorBalance", "ColorBalanceShadow", "ColorBalanceMidtone", "ColorBalanceHighlight"), group("colourEditor", colourRangeMoves, "ColorCorrections"), group("splitTones", isNot(0), "BwLightSaturation", "BwDarkSaturation"), group("vignette", firstIsNot(0), "Vignetting"), slider("grain", "FilmGrainAmount"), group("sharpening", isNot(0), "UsmAmount"), group("noiseReduction", isNot(0), "NrAmount", "CnrAmount", "BrAmount", "CleanLongExposureAmount"), group("moire", firstIsNot(0), "Moire", "PurpleFringing"), group("lens", isNot(0), "ChromaticAberEnabled", "LensShift", "LensTilt", "LensLCCDustRemovalEnabled", "LensLccLightFalloffAmount"), group("crop", isNot(0), "Crop"), group("rotation", isNot(0), "Rotation"),];
+const RULE_OF = new Map(RULES.flatMap((rule) => rule.keys.map((key) => [key.toLowerCase(), rule])));
+const CURVES = [["gradationcurve", "rgb"], ["gradationcurvered", "red"], ["gradationcurvegreen", "green"], ["gradationcurveblue", "blue"],];
+const MIX = ["bwred", "bwyellow", "bwgreen", "bwcyan", "bwblue", "bwmagenta"];
+const NOTHING_LOST = new Set(["name", "uuid", "stylesource", "exposure", "saturation", "bwenabled", "bwlighthue", "bwdarkhue", "claritymethod", "dehazecolor", "enabled", "filmgraintype", "filmgraingranularity", "filmgraindensity", "noisedetailsamount", "targetenable", "usmmethod", "usmradius", "usmthreshold", "lensaperture", "lenschromafringing", "lensfocallength", "lensgeoabr", "lensid", "lenslightfalloff", "lensopticcenter", "lensopticcenterenabled", "lensradialblur", "lensshiftdirection", "lensshiftxy", "lenstiltdirection", ...CURVES.map(([key]) => key), ...MIX,]);
+const PERSPECTIVE = /^(keystone|perspective)/;
+const SETTING_NAME = /^[A-Z][A-Za-z0-9_]{1,40}$/;
+const EMPTY = /^(0(\.0*)?|)$/;
+const tenths = (n) => Math.round(n * 10) / 10;
+const straight = () => [{
+	x: 0,
+	y: 0
+}, {
+	x: 1,
+	y: 1
+},];
+function mapSettings(values) {
+	const byKey = new Map([...values].map(([key, value]) => [key.toLowerCase(), value]));
+	const params = {};
+	const leftOut = new Map();
+	const unknown = [];
+	const leave = (control, amount) => {
+		if (!leftOut.has(control)) leftOut.set(control, amount === undefined || !Number.isFinite(amount) ? { control } : {
+			control,
+			amount: tenths(amount)
+		});
+	};
+	const numberAt = (key) => {
+		const n = Number.parseFloat(byKey.get(key) ?? "0");
+		return Number.isFinite(n) ? n : 0;
+	};
+	const exposure = Math.round(numberAt("exposure") * 100) / 100;
+	if (exposure !== 0) params.exposure = clamp(exposure, -5, 5);
+	const saturation = numberAt("saturation");
+	const isBlackAndWhite = numberAt("bwenabled") !== 0;
+	if (isBlackAndWhite || saturation <= -100) params.saturation = -100;
+else if (saturation !== 0) leave("saturation", saturation);
+	if (isBlackAndWhite && MIX.some((key) => numberAt(key) !== 0)) leave("blackAndWhiteMix");
+	const curves = {
+		rgb: straight(),
+		red: straight(),
+		green: straight(),
+		blue: straight()
+	};
+	for (const [key, channel] of CURVES) {
+		const value = byKey.get(key);
+		if (value === undefined || !curveBends(value)) continue;
+		const points = curveOf(value);
+		if (!points) {
+			leave("curve");
+			continue;
+		}
+		curves[channel] = points;
+		params.toneCurve = curves;
+	}
+	for (const [name, value] of values) {
+		const key = name.toLowerCase();
+		const rule = RULE_OF.get(key);
+		if (rule) {
+			if (rule.inUse(value)) leave(rule.control, rule.slider && Number(value));
+		} else if (PERSPECTIVE.test(key)) {
+			if (!EMPTY.test(value)) leave("perspective");
+		} else if (!NOTHING_LOST.has(key) && SETTING_NAME.test(name) && !EMPTY.test(value)) unknown.push(name);
+	}
+	const inOrder = Object.keys(CONTROLS).flatMap((control) => leftOut.get(control) ?? []);
+	return {
+		params,
+		leftOut: inOrder,
+		unknown
+	};
+}
+
+//#endregion
+//#region src/captureone/style-parser.ts
+const DECLARATION = /^\uFEFF?\s*<\?xml[^>]*\?>/;
+function parseEntryFile(text) {
+	const parsed = new DOMParser().parseFromString(`<file>${text.replace(DECLARATION, "").replace(/^\uFEFF/, "")}</file>`, "application/xml");
+	return parsed.querySelector("parsererror") ? null : parsed.documentElement;
+}
+function entriesIn(element) {
+	const values = new Map();
+	for (const entry of element.querySelectorAll("E")) {
+		const key = entry.getAttribute("K");
+		const value = entry.getAttribute("V");
+		if (key && value !== null && !entry.closest("LD")) values.set(key, value);
+	}
+	return values;
+}
+function parseStyle(text, fallbackName) {
+	const file = parseEntryFile(text);
+	const settings = file?.querySelector(":scope > SL");
+	if (!file || !settings) return null;
+	const values = entriesIn(settings);
+	return {
+		name: values.get("Name")?.trim() || fallbackName,
+		values,
+		layers: file.querySelectorAll("LD").length
+	};
+}
+
+//#endregion
+//#region src/captureone/importer.ts
+function named({ i18n }, { leftOut, unknown }) {
+	return [...leftOut.map(({ control, amount }) => amount === undefined ? i18n.t(CONTROLS[control]) : `${i18n.t(CONTROLS[control])} ${amount}`), ...unknown];
+}
+async function importStyle(host, file) {
+	const style = parseStyle(await file.text(), file.name.replace(/\.[^.]+$/, ""));
+	if (!style) return null;
+	const { params, leftOut, unknown } = mapSettings(style.values);
+	const remainder = {
+		leftOut: style.layers > 0 ? [{
+			control: "layers",
+			amount: style.layers
+		}, ...leftOut] : leftOut,
+		unknown
+	};
+	const cameWhole = leftOut.length + unknown.length + style.layers === 0;
+	const controls = named(host, remainder).join(", ");
+	if (Object.keys(params).length > 0) {
+		if (!cameWhole) {
+			const message = host.i18n.t("“{name}” came in without: {controls}. Safelight has no exact match for these.", {
+				name: style.name,
+				controls
+			});
+			host.ui.notify({
+				message,
+				tone: "warning"
+			});
+		}
+		return {
+			name: style.name,
+			params
+		};
+	}
+	if (cameWhole) return null;
+	throw new Error(host.i18n.t("Safelight has no exact match for anything in this style: {controls}.", { controls }));
+}
+
+//#endregion
 //#region src/index.ts
 function activate(api) {
 	const importer = {
@@ -549,6 +757,12 @@ function activate(api) {
 		}
 	};
 	api.registerPresetImporter(importer);
+	api.registerPresetImporter({
+		id: "capture-one-style-importer",
+		label: "Capture One style (.costyle, .copreset)",
+		extensions: [".costyle", ".copreset"],
+		parse: (file) => importStyle(api, file)
+	});
 }
 function deactivate() {}
 

@@ -2,7 +2,7 @@
 
 ## What Was Built
 
-A complete, production-ready Safelight extension that imports Lightroom presets (.xmp and .lrtemplate files) and automatically converts them to Safelight's DevelopParams format.
+A complete, production-ready Safelight extension that imports Lightroom presets (.xmp and .lrtemplate files) and Capture One styles (.costyle and .copreset files), and automatically converts them to Safelight's DevelopParams format.
 
 ## Project Structure
 
@@ -18,7 +18,14 @@ A complete, production-ready Safelight extension that imports Lightroom presets 
 │   ├── i18n.test.ts                      # Locale file checks
 │   ├── __fixtures__/
 │   │   ├── warm-matte.xmp               # Lightroom Classic .xmp preset
-│   │   └── medium-contrast.lrtemplate   # Lightroom .lrtemplate preset
+│   │   ├── medium-contrast.lrtemplate   # Lightroom .lrtemplate preset
+│   │   └── evening-film.costyle         # Capture One style, written for the tests
+│   ├── captureone/
+│   │   ├── style-parser.ts              # Entries of a .costyle or .copreset file
+│   │   ├── mapping.ts                   # What comes across, and what is left out
+│   │   ├── importer.ts                  # File to preset, and the left-out notice
+│   │   ├── mapping.test.ts              # Parser and mapping tests
+│   │   └── importer.test.ts             # Importer and notice tests
 │   ├── parsers/
 │   │   ├── parser-types.ts              # LightroomPreset interface
 │   │   ├── xmp-parser.ts                # XML Camera Raw (.xmp) parser
