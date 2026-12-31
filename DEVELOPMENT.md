@@ -1,6 +1,6 @@
-# Development Guide: Lightroom Preset Importer
+# Development Guide: 3rd-Party Preset Tools
 
-This document covers the architecture, testing, and extension patterns for the Lightroom Preset Importer extension.
+This document covers the architecture, testing, and extension patterns for the 3rd-Party Preset Tools extension.
 
 ## Quick Start
 

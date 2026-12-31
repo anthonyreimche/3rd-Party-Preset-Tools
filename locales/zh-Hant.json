@@ -1,5 +1,5 @@
 {
-  "Lightroom Preset Importer": "Lightroom 預設集匯入工具",
+  "3rd-Party Preset Tools": "第三方預設集工具",
   "Lightroom preset (.xmp, .lrtemplate)": "Lightroom 預設集 (.xmp, .lrtemplate)",
   "Capture One style (.costyle, .copreset)": "Capture One 樣式 (.costyle, .copreset)",
   "“{name}” came in without: {controls}. Safelight has no exact match for these.": "「{name}」匯入時未包含：{controls}。Safelight 沒有與之完全對應的設定。",

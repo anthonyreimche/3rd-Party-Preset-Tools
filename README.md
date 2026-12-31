@@ -1,4 +1,4 @@
-# Lightroom Preset Importer
+# 3rd-Party Preset Tools
 
 This extension lets Safelight's Presets panel import presets in the Lightroom preset formats, .xmp and .lrtemplate, and maps their settings onto Safelight's develop settings. From 1.3.0 it imports Capture One styles and presets, .costyle and .copreset, too: their exposure and curves come across, and the rest is named. See [Capture One styles](#capture-one-styles).
 

@@ -1,5 +1,5 @@
 {
-  "Lightroom Preset Importer": "Importateur de paramètres prédéfinis Lightroom",
+  "3rd-Party Preset Tools": "Outils de paramètres prédéfinis tiers",
   "Lightroom preset (.xmp, .lrtemplate)": "Paramètre prédéfini Lightroom (.xmp, .lrtemplate)",
   "Capture One style (.costyle, .copreset)": "Style Capture One (.costyle, .copreset)",
   "“{name}” came in without: {controls}. Safelight has no exact match for these.": "« {name} » a été importé sans : {controls}. Safelight n'a pas d'équivalent exact pour ces réglages.",

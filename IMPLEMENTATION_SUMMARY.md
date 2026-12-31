@@ -1,4 +1,4 @@
-# Lightroom Preset Importer Implementation Summary
+# 3rd-Party Preset Tools Implementation Summary
 
 ## What Was Built
 
