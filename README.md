@@ -28,6 +28,8 @@ Install it from the open source extension library in Safelight's Extensions wind
 
 The preset is added to the list and applied to the current photo as one history step. Select it in the list later to apply it to another photo.
 
+![Importing a preset file adds it to the Presets list and gives a photo of a castle a faded look with a teal sky.](media/clip-import.webp)
+
 ## Capture One styles
 
 A style's settings are plain text, but its maker publishes neither the format nor what a slider's number does to the photo. So a setting comes across only where its unit settles that, and everything else is left out and named:
